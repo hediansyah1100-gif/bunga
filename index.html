@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bunga liar, dibuat dengan tangan</title>
+<style>
+:root{color-scheme:dark;--bg1:#474c78;--bg2:#282c4b;--ink:#f3f1fa;--mute:#b4b7da;--line:#8d92c4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 42%,var(--bg1),var(--bg2) 78%);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+.cap{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);text-align:center;padding:0 24px;pointer-events:none}
+.cap p{margin:0 auto;max-width:21em;font-size:clamp(17px,4.2vw,24px);font-weight:600;line-height:1.28;text-shadow:0 1px 8px rgba(10,12,30,.6)}
+.cap small{display:block;margin-top:8px;font-size:13px;color:var(--mute)}
+.cap button{pointer-events:auto;margin-top:12px;padding:9px 18px;font:inherit;font-size:15px;color:var(--ink);background:rgba(20,22,48,.45);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+.cap button:hover{background:rgba(20,22,48,.7)}
+.cap button:focus-visible{outline:2px solid #ffc72e;outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Buket bunga liar dari karakter teks, bergoyang pelan"></canvas>
+<div class="cap">
+  <p>buat acaku</p>
+  <button id="b" type="button">Susun bunga baru</button>
+  <small>atau tekan tombol apa saja di keyboard</small>
+</div>
+<script>
+(() => {
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const P = {pink:'#ff8fb8',red:'#ff4a5e',blue:'#5f82ff',yellow:'#ffc72e',orange:'#ff9a3c',purple:'#8d6df7',lav:'#b9a0ff',white:'#efecf8',cyan:'#5ee6d0',g:['#5fb06b','#8ccf7c','#3f8f58']};
+  const MONO = 'ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace';
+  let W, H, dpr, fs, cw, chh, cols, rows, G, C, A, heads, sparks, seed, born, ox, oy, R;
+
+  const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ease = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fs = clamp(Math.min(W / 52, H * 0.7 / 70), 8, 14);
+    ctx.font = fs + 'px ' + MONO;
+    cw = ctx.measureText('M').width; chh = fs * 1.2;
+    cols = Math.floor(W / cw); rows = Math.floor(H / chh);
+    G = new Array(cols * rows); C = new Array(cols * rows); A = new Float32Array(cols * rows);
+    build();
+  }
+
+  function build() {
+    const r = rng(seed), pick = a => a[Math.floor(r() * a.length)];
+    const capH = Math.min(190, H * 0.3);
+    R = Math.max(130, Math.min(W * 0.44, (H - capH - 30) * 0.95));
+    const ky = clamp((H - capH - 50) / (R * 0.95), 1, 1.8);
+    ox = cols / 2; oy = (H - capH) / chh;
+    const pts = [], minD = R * 0.22;
+    for (let n = 0; pts.length < 26 && n < 800; n++) {
+      const a = (r() * 2 - 1) * 1.08, d = R * (0.4 + 0.6 * Math.sqrt(r()));
+      const x = Math.sin(a) * d, y = Math.cos(a) * d * 0.95 * ky;
+      if (pts.every(p => Math.hypot(p.x - x, p.y - y) >= minD)) pts.push({x, y, a, d: d / R});
+    }
+    heads = pts.map((p, i) => {
+      const k = Math.abs(p.a) > 0.8 && r() < 0.75 ? 'spike' : p.d > 0.78 && r() < 0.4 ? 'cluster' : r() < 0.15 ? 'bud' : 'bloom';
+      const h = {k, i, ph: r() * 6.28, delay: r() * 0.7, rot: r() * 6.28,
+        hx: ox + p.x / cw, hy: oy - p.y / chh, side: Math.sign(p.a) || 1};
+      h.col = k === 'bloom' ? pick([P.pink, P.pink, P.red, P.red, P.blue, P.yellow, P.orange])
+            : k === 'spike' ? pick([P.purple, P.purple, P.lav, P.blue])
+            : k === 'bud' ? pick([P.yellow, P.orange]) : P.white;
+      const rp = R * (0.115 + r() * 0.05);
+      h.rx = rp / cw; h.ry = rp / chh;
+      h.L = Math.round(R * (0.2 + r() * 0.1) / chh);
+      h.lean = h.side * (0.1 + r() * 0.25);
+      h.dots = Array.from({length: 16}, () => {
+        const t = r() * 6.28, q = Math.sqrt(r());
+        return [Math.cos(t) * q * R * 0.075 / cw, Math.sin(t) * q * R * 0.075 / chh, r() < 0.3 ? 'O' : 'o'];
+      });
+      return h;
+    });
+    sparks = Array.from({length: 50}, () => ({x: r() * cols, y: r() * rows * 0.85, ph: r() * 6.28,
+      ch: pick(['+', '.', '·', '*', '+', 'o', 'v']), col: pick([P.cyan, P.pink, P.yellow, P.white, P.white, P.orange])}));
+  }
+
+  function put(x, y, ch, col, a = 1) {
+    const xi = Math.round(x), yi = Math.round(y);
+    if (xi < 0 || yi < 0 || xi >= cols || yi >= rows) return;
+    const k = yi * cols + xi; G[k] = ch; C[k] = col; A[k] = a;
+  }
+
+  function bloom(cx, cy, rx, ry, col, sc, rot) {
+    rx *= sc; ry *= sc;
+    if (rx < 1) return;
+    cx = Math.round(cx); cy = Math.round(cy);
+    const mx = Math.ceil(rx * 1.1), my = Math.ceil(ry * 1.1), mid = col === P.yellow ? P.orange : P.yellow;
+    for (let dy = -my; dy <= my; dy++) for (let dx = -mx; dx <= mx; dx++) {
+      const nx = dx / rx, ny = dy / ry, d = Math.hypot(nx, ny);
+      if (d > 0.76 + 0.24 * Math.cos(5 * (Math.atan2(ny, nx) + rot))) continue;
+      if (d < 0.3) put(cx + dx, cy + dy, '@', mid);
+      else put(cx + dx, cy + dy, dy % 2 ? '-' : '=', col);
+    }
+  }
+
+  function frame(ms) {
+    const t = ms / 1000, T = RM ? 0 : t;
+    G.fill(' '); A.fill(1);
+    for (const s of sparks) put(s.x, s.y, s.ch, s.col, RM ? 0.8 : 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 1.6 + s.ph)));
+
+    const tops = [], amp = clamp(R * 0.009 / cw, 0.5, 2);
+    for (const h of heads) {
+      const g = RM ? 1 : ease((t - born - h.delay) / 1.1);
+      if (g <= 0) continue;
+      const sx = Math.sin(T * 0.8 + h.ph) * amp, sy = Math.cos(T * 0.6 + h.ph) * 0.3;
+      const x2 = h.hx + sx, y2 = h.hy + sy;
+      const x1 = ox + (h.hx - ox) * 0.3 + sx * 0.3, y1 = oy + (h.hy - oy) * 0.7;
+      const B = u => [(1 - u) * (1 - u) * ox + 2 * (1 - u) * u * x1 + u * u * x2,
+                      (1 - u) * (1 - u) * oy + 2 * (1 - u) * u * y1 + u * u * y2];
+      const len = Math.hypot((x2 - ox) * cw, (y2 - oy) * chh);
+      const n = Math.ceil(len / Math.min(cw, chh) * 1.2 * g) + 1;
+      for (let j = 0; j <= n; j++) {
+        const u = g * j / n, [x, y] = B(u);
+        const dx = 2 * (1 - u) * (x1 - ox) + 2 * u * (x2 - x1), dy = 2 * (1 - u) * (y1 - oy) + 2 * u * (y2 - y1);
+        const deg = Math.atan2(-dy * chh, dx * cw) * 180 / Math.PI;
+        const ch = deg > 65 && deg < 115 ? '|' : deg <= 70 ? (deg < 20 ? '-' : '/') : (deg > 160 ? '-' : '\\');
+        put(x, y, ch, P.g[h.i % 3]);
+      }
+      if (g >= 0.6) tops.push([h, ease((g - 0.6) / 0.4), B(g), sx]);
+    }
+
+    for (const [h, sc, [x, y], sx] of tops) {
+      if (h.k === 'bloom') bloom(x, y, h.rx, h.ry, h.col, sc, h.rot);
+      else if (h.k === 'bud') bloom(x, y, h.rx * 0.6, h.ry * 0.6, h.col, sc, h.rot);
+      else if (h.k === 'spike') {
+        const L = Math.round(h.L * sc);
+        for (let k = 0; k < L; k++) {
+          const xx = Math.round(x + h.lean * k + sx * (k / h.L) * 0.5), yy = Math.round(y - k);
+          const ch = k > L - 2 ? 'o' : 'O';
+          put(xx, yy, ch, h.col);
+          if (k < L * 0.7) put(xx + 1, yy, ch, h.col);
+        }
+      } else {
+        for (const [dx, dy, ch] of h.dots) put(x + dx * sc, y + dy * sc, ch, h.col);
+      }
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = fs + 'px ' + MONO;
+    const x0 = (W - cols * cw) / 2;
+    let last = '';
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const k = y * cols + x, ch = G[k];
+      if (ch === ' ' || ch === undefined) continue;
+      if (C[k] !== last) { ctx.fillStyle = C[k]; last = C[k]; }
+      ctx.globalAlpha = A[k];
+      ctx.fillText(ch, x0 + x * cw, (y + 0.85) * chh);
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+
+  function renew() { seed = (Math.random() * 1e9) | 0; build(); born = performance.now() / 1000; }
+
+  addEventListener('resize', resize);
+  addEventListener('keydown', e => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return;
+    if (e.target.closest && e.target.closest('button')) return;
+    renew();
+  });
+  cv.addEventListener('pointerdown', renew);
+  document.getElementById('b').addEventListener('click', renew);
+
+  seed = 20260607; born = performance.now() / 5000;
+  setInterval(renew, 8000); // ganti susunan tiap 8 detik
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
