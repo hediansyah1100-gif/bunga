@@ -20,7 +20,7 @@ body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 42%,var(--bg
 <body>
 <canvas id="c" role="img" aria-label="Buket bunga liar dari karakter teks, bergoyang pelan"></canvas>
 <div class="cap">
-  <p>she wanted wild flowers, they’re out of season, so i made them by hand</p>
+  <p>buat acaku</p>
   <button id="b" type="button">Susun bunga baru</button>
   <small>atau tekan tombol apa saja di keyboard</small>
 </div>
@@ -121,7 +121,7 @@ body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 42%,var(--bg
         const u = g * j / n, [x, y] = B(u);
         const dx = 2 * (1 - u) * (x1 - ox) + 2 * u * (x2 - x1), dy = 2 * (1 - u) * (y1 - oy) + 2 * u * (y2 - y1);
         const deg = Math.atan2(-dy * chh, dx * cw) * 180 / Math.PI;
-        const ch = deg > 65 && deg < 115 ? '|' : deg <= 65 ? (deg < 20 ? '-' : '/') : (deg > 160 ? '-' : '\\');
+        const ch = deg > 65 && deg < 115 ? '|' : deg <= 70 ? (deg < 20 ? '-' : '/') : (deg > 160 ? '-' : '\\');
         put(x, y, ch, P.g[h.i % 3]);
       }
       if (g >= 0.6) tops.push([h, ease((g - 0.6) / 0.4), B(g), sx]);
@@ -169,7 +169,8 @@ body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 42%,var(--bg
   cv.addEventListener('pointerdown', renew);
   document.getElementById('b').addEventListener('click', renew);
 
-  seed = 20260607; born = performance.now() / 1000;
+  seed = 20260607; born = performance.now() / 5000;
+  setInterval(renew, 8000); // ganti susunan tiap 8 detik
   resize();
   requestAnimationFrame(frame);
 })();
